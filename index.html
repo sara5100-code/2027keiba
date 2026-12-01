@@ -100,7 +100,6 @@
     <script type="text/babel">
         const { useState, useMemo, useEffect, useRef } = React;
 
-        // ★ここに手順1で取得したGASのウェブアプリURLを貼り付けてください
         const GAS_URL = 'https://script.google.com/macros/s/AKfycbzSJ8pLY2oq6UsHbDvrvd1r6Ll1wFyRgqZ6s3RLl66C5ZpnDg9NrnFc3G0UUfzSiXGc7A/exec';
 
         const ChevronDown = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>;
@@ -117,7 +116,6 @@
           return value < 0 ? -amount : amount;
         };
 
-        // 2027年の日曜日ベース初期データ（5/30ダービー・12/26有馬記念を3人購入枠に設定）
         const buildInitialRaces2027 = () => {
           const sundays = [
             '2027/1/10','2027/1/17','2027/1/24','2027/1/31',
@@ -163,6 +161,7 @@
           const [selectedMonth, setSelectedMonth] = useState(() => new Intl.DateTimeFormat('ja-JP', { month: 'numeric', timeZone: 'Asia/Tokyo' }).format(new Date()).replace(/\D/g, ''));
           const [editing, setEditing] = useState(null);
           const dialogRef = useRef(null);
+          const titleRef = useRef(null);
 
           const fetchRaces = async () => {
             if (!GAS_URL || GAS_URL.includes('ここにGAS')) {
@@ -200,7 +199,11 @@
               dialogRef.current?.close();
               return;
             }
-            if (!dialogRef.current.open) dialogRef.current.showModal();
+            if (!dialogRef.current.open) {
+              titleRef.current?.setAttribute('autofocus', '');
+              dialogRef.current.showModal();
+              titleRef.current?.focus();
+            }
             const previousOverflow = document.body.style.overflow;
             document.body.style.overflow = 'hidden';
             return () => { document.body.style.overflow = previousOverflow; };
@@ -406,7 +409,7 @@
                 <dialog ref={dialogRef} className="race-dialog" onCancel={() => !isSaving && setEditing(null)} onClick={event => { if (event.target === event.currentTarget && !isSaving) setEditing(null); }}>
                   {editing && (
                     <form onSubmit={saveEditedRace}>
-                      <h2 className="text-base font-bold">レース編集</h2>
+                      <h2 ref={titleRef} tabIndex={-1} className="text-base font-bold outline-none">レース編集</h2>
                       <div className="race-record">
                         <div className="race-meta">
                           <label>日付<input type="date" required value={editing.draft.date.split('/').map((part, index) => index ? part.padStart(2, '0') : part).join('-')} onChange={event => updateDraft('date', event.target.value.split('-').map((part, index) => index ? String(Number(part)) : part).join('/'))} /></label>

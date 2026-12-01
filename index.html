@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2027年 競馬共同購入</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            background: #edf4ef;
+            font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+        }
+        .horse-page {
+            background:
+                radial-gradient(circle at top left, rgba(250, 204, 21, 0.22), transparent 34rem),
+                radial-gradient(circle at top right, rgba(16, 185, 129, 0.2), transparent 28rem),
+                linear-gradient(160deg, #f7faf5 0%, #e8f1eb 48%, #eef5ff 100%);
+        }
+        .tracker-shell { max-width: 520px; }
+        .panel {
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(10px);
+        }
+        .header-panel { border-top: 4px solid #16a34a; }
+        .stat-tile {
+            min-height: 58px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #ffffff, #f7faf7);
+            border: 1px solid rgba(15, 23, 42, 0.06);
+            padding: 8px 4px;
+        }
+        .person-row { border: 1px solid rgba(15, 23, 42, 0.06); background: #f8faf8; }
+        .person-grid {
+            display: grid;
+            grid-template-columns: minmax(3rem, 1.1fr) 2.7rem 2.7rem minmax(4.2rem, 1.1fr) minmax(4.2rem, 1.1fr);
+            align-items: center;
+            column-gap: 0.25rem;
+        }
+        .settlement-card {
+            background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
+            border-color: rgba(22, 163, 74, 0.2);
+        }
+        .csv-button {
+            background: linear-gradient(135deg, #15803d, #0f766e);
+            box-shadow: 0 12px 24px rgba(21, 128, 61, 0.22);
+        }
+        .csv-button:hover { filter: brightness(1.04); }
+        .race-record { padding: 12px 0; border-top: 1px solid #dce5df; }
+        .race-meta, .race-values { display: grid; gap: 8px; }
+        .race-meta { grid-template-columns: minmax(0, 0.8fr) repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+        .race-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .race-name { grid-column: 1 / -1; }
+        .month-bar { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+        .month-bar select { flex: 1; min-width: 0; height: 44px; border: 1px solid #cdd8d0; border-radius: 4px; background: white; padding: 0 8px; font-size: 16px; }
+        .month-bar button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #cdd8d0; border-radius: 4px; }
+        .month-bar button:disabled { opacity: 0.3; }
+        .race-columns { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 6px; align-items: center; }
+        .race-list-header { color: #647168; font-size: 11px; padding-bottom: 6px; }
+        .race-summary { display: block; width: 100%; padding: 10px 0; border-top: 1px solid #dce5df; text-align: left; background: transparent; }
+        .race-summary:hover { background: #f4f8f5; }
+        .race-summary:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+        .race-summary-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 700; }
+        .race-summary-money { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .race-summary-meta { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, 84px); gap: 6px; margin-top: 4px; font-size: 11px; line-height: 18px; color: #647168; }
+        .race-summary-meta span:not(:first-child) { text-align: right; }
+        .race-dialog { width: calc(100% - 24px); max-width: 480px; max-height: calc(100dvh - 24px); margin: auto; padding: 16px; border: 1px solid #cdd8d0; border-radius: 8px; overflow-y: auto; }
+        .race-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+        .race-dialog .race-record { border: 0; padding: 12px 0; }
+        .race-dialog .race-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .race-dialog .race-meta label:first-child { grid-column: 1 / -1; }
+        .editor-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+        .editor-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid #cdd8d0; border-radius: 4px; }
+        .editor-actions .editor-save { background: #15803d; border-color: #15803d; color: white; }
+        .editor-actions .editor-save:disabled { opacity: 0.5; }
+        .race-record label { display: block; min-width: 0; color: #4b5563; font-size: 12px; }
+        .race-record input, .race-record select {
+            display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px;
+            margin-top: 4px; padding: 6px 4px; border: 1px solid #cdd8d0; border-radius: 4px;
+            background: #fff; color: #18251d; font-size: 16px; line-height: 24px;
+        }
+        .race-record input[inputmode="numeric"] { text-align: right; font-variant-numeric: tabular-nums; }
+        .race-record input:focus, .race-record select:focus { outline: 2px solid #15803d; outline-offset: 1px; }
+        @media (max-width: 430px) {
+            .person-grid { grid-template-columns: 2.5rem 1.8rem 1.8rem repeat(2, minmax(0, 1fr)); }
+            .person-grid > span, .stat-tile { overflow-wrap: anywhere; }
+            .settlement-card .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect, useRef } = React;
+
+        // ★ここに手順1で取得したGASのウェブアプリURLを貼り付けてください
+        const GAS_URL = https://script.google.com/macros/s/AKfycby46uIoNhflN-DKM4ssv31CIk1UgBo1TC-9rl451Uwex50-8PiMP4DMJ6ckHu8-ZMVtHQ/exec;
+
+        const ChevronDown = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"></polyline></svg>;
+        const ChevronUp = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="18 15 12 9 6 15"></polyline></svg>;
+        const Download = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
+        const Refresh = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>;
+
+        const formatYen = (value) => `¥${Math.abs(Math.round(value)).toLocaleString()}`;
+        const roundDownToHundred = (value) => Math.floor(value / 100) * 100;
+        const splitByThree = (value) => roundDownToHundred(Math.floor(value / 3));
+        const formatShortDate = (date) => date.replace(/^\d{4}\//, '');
+        const roundSettlementToHundred = (value) => {
+          const amount = Math.floor(Math.abs(value) / 100) * 100;
+          return value < 0 ? -amount : amount;
+        };
+
+        // 2027年の日曜日ベース初期データ（5/30ダービー・12/26有馬記念を3人購入枠に設定）
+        const buildInitialRaces2027 = () => {
+          const sundays = [
+            '2027/1/10','2027/1/17','2027/1/24','2027/1/31',
+            '2027/2/7','2027/2/14','2027/2/21','2027/2/28',
+            '2027/3/7','2027/3/14','2027/3/21','2027/3/28',
+            '2027/4/4','2027/4/11','2027/4/18','2027/4/25',
+            '2027/5/2','2027/5/9','2027/5/16','2027/5/23','2027/5/30',
+            '2027/6/6','2027/6/13','2027/6/20','2027/6/27',
+            '2027/7/4','2027/7/11','2027/7/18','2027/7/25',
+            '2027/8/1','2027/8/8','2027/8/15','2027/8/22','2027/8/29',
+            '2027/9/5','2027/9/12','2027/9/19','2027/9/26',
+            '2027/10/3','2027/10/10','2027/10/17','2027/10/24','2027/10/31',
+            '2027/11/7','2027/11/14','2027/11/21','2027/11/28',
+            '2027/12/5','2027/12/12','2027/12/19','2027/12/26'
+          ];
+          const rotation = [
+            { commander: '鈴木', buyer: '鈴木' },
+            { commander: '中山', buyer: '越野' },
+            { commander: '越野', buyer: '越野' }
+          ];
+          const list = [];
+          let rotIdx = 0;
+          sundays.forEach(date => {
+            if (date === '2027/5/30' || date === '2027/12/26') {
+              const name = date === '2027/5/30' ? '日本ダービー' : '有馬記念';
+              ['中山', '越野', '鈴木'].forEach(person => {
+                list.push({ date, race: name, commander: person, buyer: person, investment: 0, payout: 0, isSpecial: true });
+              });
+            } else {
+              const role = rotation[rotIdx % 3];
+              rotIdx++;
+              list.push({ date, race: `${formatShortDate(date)} 重賞`, commander: role.commander, buyer: role.buyer, investment: 0, payout: 0, isSpecial: false });
+            }
+          });
+          return list;
+        };
+
+        const HorseBettingTracker = () => {
+          const [races, setRaces] = useState([]);
+          const [status, setStatus] = useState('読み込み中...');
+          const [isSaving, setIsSaving] = useState(false);
+          const [showRaces, setShowRaces] = useState(true);
+          const [selectedMonth, setSelectedMonth] = useState(() => new Intl.DateTimeFormat('ja-JP', { month: 'numeric', timeZone: 'Asia/Tokyo' }).format(new Date()).replace(/\D/g, ''));
+          const [editing, setEditing] = useState(null);
+          const dialogRef = useRef(null);
+
+          const fetchRaces = async () => {
+            if (!GAS_URL || GAS_URL.includes('ここにGAS')) {
+              setRaces(buildInitialRaces2027());
+              setStatus('URL未設定（仮表示）');
+              return;
+            }
+            setStatus('同期中...');
+            try {
+              const res = await fetch(GAS_URL);
+              const data = await res.json();
+              if (data.races && data.races.length > 0) {
+                setRaces(data.races);
+                setStatus('同期済');
+              } else {
+                const initial = buildInitialRaces2027();
+                await fetch(GAS_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain' },
+                  body: JSON.stringify({ action: 'init', races: initial })
+                });
+                setRaces(initial);
+                setStatus('初期化完了');
+              }
+            } catch (e) {
+              console.error(e);
+              setStatus('通信エラー');
+            }
+          };
+
+          useEffect(() => { fetchRaces(); }, []);
+
+          useEffect(() => {
+            if (!editing) {
+              dialogRef.current?.close();
+              return;
+            }
+            if (!dialogRef.current.open) dialogRef.current.showModal();
+            const previousOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+            return () => { document.body.style.overflow = previousOverflow; };
+          }, [!!editing]);
+
+          const stats = useMemo(() => {
+            const result = {
+              '中山': { normalPurchases: 0, specialPurchases: 0, contribution: 0, received: 0, advancedPayment: 0, holdingPayout: 0, settlement: 0 },
+              '越野': { normalPurchases: 0, specialPurchases: 0, contribution: 0, received: 0, advancedPayment: 0, holdingPayout: 0, settlement: 0 },
+              '鈴木': { normalPurchases: 0, specialPurchases: 0, contribution: 0, received: 0, advancedPayment: 0, holdingPayout: 0, settlement: 0 }
+            };
+            races.forEach(race => {
+              if (!result[race.buyer]) return;
+              if (race.investment > 0) {
+                if (race.isSpecial) result[race.buyer].specialPurchases++;
+                else result[race.buyer].normalPurchases++;
+              }
+              result[race.buyer].advancedPayment += race.investment;
+              if (race.payout > 0) result[race.buyer].holdingPayout += race.payout;
+            });
+            const totalInvestment = races.reduce((sum, r) => sum + r.investment, 0);
+            const totalAllPayout = races.reduce((sum, r) => sum + r.payout, 0);
+            ['中山', '越野', '鈴木'].forEach(person => {
+              result[person].contribution = splitByThree(totalInvestment);
+              result[person].received = splitByThree(totalAllPayout);
+              result[person].settlement = roundSettlementToHundred(result[person].received - result[person].contribution - result[person].holdingPayout + result[person].advancedPayment);
+            });
+            return result;
+          }, [races]);
+
+          const updateDraft = (field, value) => setEditing(current => ({ ...current, draft: { ...current.draft, [field]: value } }));
+
+          const saveEditedRace = async (event) => {
+            event.preventDefault();
+            const investment = Number(editing.draft.investment);
+            const payout = Number(editing.draft.payout);
+            if (![investment, payout].every(value => Number.isSafeInteger(value) && value >= 0)) return;
+            const index = editing.index;
+            const updated = { ...editing.draft, investment, payout, race: editing.draft.race.trim() };
+
+            setIsSaving(true);
+            setStatus('保存中...');
+            try {
+              if (GAS_URL && !GAS_URL.includes('ここにGAS')) {
+                await fetch(GAS_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain' },
+                  body: JSON.stringify({ action: 'update', index, race: updated })
+                });
+              }
+              setRaces(current => current.map((race, raceIndex) => raceIndex === index ? updated : race));
+              setEditing(null);
+              setStatus('保存済');
+            } catch (e) {
+              console.error(e);
+              setStatus('保存エラー');
+              alert('保存に失敗しました。通信環境を確認してもう一度お試しください。');
+            } finally {
+              setIsSaving(false);
+            }
+          };
+
+          const exportToCSV = () => {
+            let csv = '日付,レース名,指揮者,購入者,投資金額,的中金額\n';
+            races.forEach(race => {
+              csv += `${race.date},${race.race},${race.commander},${race.buyer},${race.investment},${race.payout}\n`;
+            });
+            csv += '\n年末清算\n氏名,購入金額,預当額,負担金,配当受取,清算額\n';
+            ['中山', '越野', '鈴木'].forEach(person => {
+              const s = stats[person];
+              csv += `${person},${s.advancedPayment},${s.holdingPayout},-${s.contribution},${s.received},${s.settlement >= 0 ? '受取' : '支払'}${Math.abs(s.settlement)}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = '2027年競馬共同購入記録.csv';
+            link.click();
+          };
+
+          const totalPayout = races.reduce((sum, r) => sum + r.payout, 0);
+          const totalInvestment = races.reduce((sum, r) => sum + r.investment, 0);
+          const netProfit = totalPayout - totalInvestment;
+          const visibleRaces = races.map((race, index) => ({ race, index })).filter(({ race }) => selectedMonth === 'all' || String(Number(race.date.split('/')[1])) === selectedMonth);
+
+          return (
+            <div className="min-h-screen horse-page p-3 sm:p-4">
+              <div className="tracker-shell mx-auto">
+                <div className="panel header-panel p-4 mb-3">
+                  <div className="flex justify-between items-center mb-3 gap-2">
+                    <h1 className="text-lg font-black text-slate-800 leading-tight">2027年 競馬共同購入</h1>
+                    <button onClick={fetchRaces} className="flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-full shrink-0">
+                      <Refresh />
+                      <span>{status}</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 text-xs">
+                    <div className="stat-tile text-center">
+                      <div className="text-gray-600 text-xs">投資</div>
+                      <div className="font-bold text-blue-600">{formatYen(totalInvestment)}</div>
+                    </div>
+                    <div className="stat-tile text-center">
+                      <div className="text-gray-600 text-xs">的中</div>
+                      <div className="font-bold text-green-600">{formatYen(totalPayout)}</div>
+                    </div>
+                    <div className="stat-tile text-center">
+                      <div className="text-gray-600 text-xs">損益</div>
+                      <div className={`font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {netProfit >= 0 ? '+' : '-'}{formatYen(netProfit)}
+                      </div>
+                    </div>
+                    <div className="stat-tile text-center">
+                      <div className="text-gray-600 text-xs">回収率</div>
+                      <div className="font-bold text-purple-600">
+                        {totalInvestment > 0 ? ((totalPayout / totalInvestment) * 100).toFixed(0) : 0}%
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="panel p-3 mb-3">
+                  <h2 className="text-sm font-bold mb-2 text-slate-800">個人成績</h2>
+                  <div className="person-grid px-2 pb-1 text-[11px] font-bold text-slate-500">
+                    <span></span>
+                    <span className="text-center">指揮</span>
+                    <span className="text-center">購入</span>
+                    <span className="text-right">投資</span>
+                    <span className="text-right">的中</span>
+                  </div>
+                  <div className="space-y-2">
+                    {['中山', '越野', '鈴木'].map(person => {
+                      const s = stats[person];
+                      const commandCount = races.filter(r => r.commander === person && r.investment > 0).length;
+                      const buyCount = s.normalPurchases + s.specialPurchases;
+                      const commandPayout = races.filter(r => r.commander === person && r.investment > 0).reduce((sum, r) => sum + r.payout, 0);
+                      return (
+                        <div key={person} className="person-grid person-row text-xs rounded-xl px-2 py-2">
+                          <span className="font-bold">{person}</span>
+                          <span className="text-center text-gray-600">{commandCount}</span>
+                          <span className="text-center text-gray-600">{buyCount}</span>
+                          <span className="text-right text-orange-600">{formatYen(s.advancedPayment)}</span>
+                          <span className="text-right text-blue-600">{formatYen(commandPayout)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="panel settlement-card p-3 mb-3 border">
+                  <h2 className="text-sm font-bold text-emerald-900 mb-2">年末清算</h2>
+                  {['中山', '越野', '鈴木'].map(person => {
+                    const s = stats[person];
+                    return (
+                      <div key={person} className="bg-white/90 rounded-xl p-3 mb-2 last:mb-0 border border-white">
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="text-sm font-bold">{person}</span>
+                          <span className={`text-base font-bold ${s.settlement >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {s.settlement >= 0 ? '受取 ' : '支払 '}{formatYen(s.settlement)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-1 text-xs text-gray-600">
+                          <div className="text-center"><div className="text-xs">購入</div><div className="font-semibold text-orange-600">{formatYen(s.advancedPayment)}</div></div>
+                          <div className="text-center"><div className="text-xs">預り</div><div className="font-semibold text-blue-600">{formatYen(s.holdingPayout)}</div></div>
+                          <div className="text-center"><div className="text-xs">負担</div><div className="font-semibold text-red-600">{formatYen(s.contribution)}</div></div>
+                          <div className="text-center"><div className="text-xs">配当</div><div className="font-semibold text-green-600">{formatYen(s.received)}</div></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="panel p-3 mb-3">
+                  <button onClick={() => setShowRaces(!showRaces)} className="w-full flex justify-between items-center text-sm font-bold text-slate-800">
+                    <span>レース記録 ({races.length}件)</span>
+                    {showRaces ? <ChevronUp /> : <ChevronDown />}
+                  </button>
+                  {showRaces && (
+                    <div className="mt-2">
+                      <div className="month-bar">
+                        <button type="button" aria-label="前の月" disabled={selectedMonth === 'all' || selectedMonth === '1'} onClick={() => setSelectedMonth(String(Number(selectedMonth) - 1))}><span style={{ transform: 'rotate(-90deg)' }}><ChevronUp /></span></button>
+                        <select aria-label="表示月" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)}>
+                          {Array.from({ length: 12 }, (_, index) => <option key={index} value={String(index + 1)}>{index + 1}月</option>)}
+                          <option value="all">年間一覧</option>
+                        </select>
+                        <button type="button" aria-label="次の月" disabled={selectedMonth === 'all' || selectedMonth === '12'} onClick={() => setSelectedMonth(String(Number(selectedMonth) + 1))}><span style={{ transform: 'rotate(90deg)' }}><ChevronUp /></span></button>
+                      </div>
+                      <div className="race-columns race-list-header"><span>レース</span><span className="text-right">投資（円）</span><span className="text-right">的中（円）</span></div>
+                      {visibleRaces.map(({ race, index }) => (
+                        <button type="button" key={index} className="race-summary" onClick={() => setEditing({ index, draft: { ...race } })}>
+                          <span className="race-columns">
+                            <span className="race-summary-name" title={race.race}>{race.race}</span>
+                            <span className="race-summary-money text-orange-600">{race.investment.toLocaleString('ja-JP')}</span>
+                            <span className="race-summary-money text-blue-600">{race.payout.toLocaleString('ja-JP')}</span>
+                          </span>
+                          <span className="race-summary-meta"><span>{formatShortDate(race.date)}</span><span>指揮：{race.commander}</span><span>購入：{race.buyer}</span></span>
+                        </button>
+                      ))}
+                      {visibleRaces.length === 0 && <p className="py-4 text-sm text-gray-500">レース記録なし</p>}
+                    </div>
+                  )}
+                </div>
+
+                <dialog ref={dialogRef} className="race-dialog" onCancel={() => !isSaving && setEditing(null)} onClick={event => { if (event.target === event.currentTarget && !isSaving) setEditing(null); }}>
+                  {editing && (
+                    <form onSubmit={saveEditedRace}>
+                      <h2 className="text-base font-bold">レース編集</h2>
+                      <div className="race-record">
+                        <div className="race-meta">
+                          <label>日付<input type="date" required value={editing.draft.date.split('/').map((part, index) => index ? part.padStart(2, '0') : part).join('-')} onChange={event => updateDraft('date', event.target.value.split('-').map((part, index) => index ? String(Number(part)) : part).join('/'))} /></label>
+                          <label>指揮者<select value={editing.draft.commander} onChange={event => updateDraft('commander', event.target.value)}>{['中山', '越野', '鈴木'].map(person => <option key={person}>{person}</option>)}</select></label>
+                          <label>購入者<select value={editing.draft.buyer} onChange={event => updateDraft('buyer', event.target.value)}>{['中山', '越野', '鈴木'].map(person => <option key={person}>{person}</option>)}</select></label>
+                        </div>
+                        <div className="race-values">
+                          <label className="race-name">レース名<input type="text" required value={editing.draft.race} onChange={event => updateDraft('race', event.target.value)} /></label>
+                          <label>投資額（円）<input type="text" inputMode="numeric" pattern="[0-9]+" required value={editing.draft.investment} onChange={event => updateDraft('investment', event.target.value)} /></label>
+                          <label>的中額（円）<input type="text" inputMode="numeric" pattern="[0-9]+" required value={editing.draft.payout} onChange={event => updateDraft('payout', event.target.value)} /></label>
+                        </div>
+                      </div>
+                      <div className="editor-actions">
+                        <button type="button" disabled={isSaving} onClick={() => setEditing(null)}>キャンセル</button>
+                        <button type="submit" disabled={isSaving} className="editor-save">{isSaving ? '保存中...' : '保存'}</button>
+                      </div>
+                    </form>
+                  )}
+                </dialog>
+
+                <button onClick={exportToCSV} className="csv-button w-full text-white py-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                  <Download />
+                  CSV出力
+                </button>
+              </div>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(HorseBettingTracker));
+    </script>
+</body>
+</html>
